@@ -21,7 +21,7 @@ export default function Crawlers() {
     setEditing(record ?? null)
     form.resetFields()
     if (record) form.setFieldsValue(record)
-    else form.setFieldsValue({ type: 'http', config: { method: 'GET', timeout: 30 } })
+    else form.setFieldsValue({ type: 'http', config: { method: 'GET', timeout: 30, headers: {} } })
     setOpen(true)
   }
 
@@ -94,9 +94,9 @@ export default function Crawlers() {
           </Form.Item>
           <Form.Item
             name="config"
-            label="配置 (JSON: method/headers/params/body/timeout/encoding)"
+            label="传输层默认配置 (JSON: method/headers/timeout/encoding；params/body 请在管道配置)"
           >
-            <JsonField placeholder='{"method":"GET","timeout":30}' />
+            <JsonField placeholder='{"method":"GET","timeout":30,"headers":{}}' />
           </Form.Item>
         </Form>
       </Modal>

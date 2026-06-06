@@ -36,6 +36,7 @@ export interface Pipeline {
   id: number
   name: string
   url: string
+  request: Record<string, any>
   crawler_id: number
   parser_id: number
   sinker_id: number
@@ -52,6 +53,8 @@ export interface Task {
   status: string
   stage: string
   payload: Record<string, any>
+  request: Record<string, any>
+  parent_task_id?: number | null
   error?: string | null
   retry_count: number
   created_at: string
@@ -88,13 +91,16 @@ export const metaApi = {
 export const pipelineActions = {
   enable: (id: number) => client.post(`/pipelines/${id}/enable`).then((r) => r.data),
   disable: (id: number) => client.post(`/pipelines/${id}/disable`).then((r) => r.data),
-  run: (id: number) => client.post(`/pipelines/${id}/run`).then((r) => r.data),
+  run: (id: number, request?: Record<string, any>) =>
+    client.post(`/pipelines/${id}/run`, { request: request || {} }).then((r) => r.data),
 }
 
 export const tasksApi = {
   list: (params?: { pipeline_id?: number; status?: string; limit?: number }) =>
     client.get<Task[]>('/tasks', { params }).then((r) => r.data),
   get: (id: number) => client.get<Task>(`/tasks/${id}`).then((r) => r.data),
+  create: (body: { pipeline_id: number; request?: Record<string, any>; parent_task_id?: number }) =>
+    client.post('/tasks', body).then((r) => r.data),
   retry: (id: number) => client.post(`/tasks/${id}/retry`).then((r) => r.data),
 }
 

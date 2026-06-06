@@ -10,24 +10,28 @@ from app.crawler.base import BaseCrawler, RawResult
 class HttpCrawler(BaseCrawler):
     """通用 HTTP 爬取, 兼容 GET / POST 等方法。
 
-    config:
+    config (传输层默认值):
         method: GET / POST / PUT / ...
-        headers: dict
+        headers: dict (通用认证 / UA 等)
+        timeout: 秒
+        encoding: 指定响应编码
+
+    request (来自 pipeline / task 的业务请求, 由 merge_request 合并):
         params: query 参数 dict
         body: 请求体 (json 或 form)
         body_type: json / form
-        timeout: 秒
-        encoding: 指定响应编码
+        headers: 覆盖 / 追加请求头
     """
 
-    async def fetch(self, url: str) -> RawResult:
-        method: str = str(self.config.get("method", "GET")).upper()
-        headers: dict[str, Any] = self.config.get("headers") or {}
-        params: dict[str, Any] = self.config.get("params") or {}
-        body: Any = self.config.get("body")
-        body_type: str = self.config.get("body_type", "json")
-        timeout: float = float(self.config.get("timeout", 30))
-        encoding: str | None = self.config.get("encoding")
+    async def fetch(self, url: str, request: dict[str, Any] | None = None) -> RawResult:
+        request = request or {}
+        method: str = str(request.get("method", self.config.get("method", "GET"))).upper()
+        headers: dict[str, Any] = request.get("headers") or self.config.get("headers") or {}
+        params: dict[str, Any] = request.get("params") or {}
+        body: Any = request.get("body")
+        body_type: str = request.get("body_type", "json")
+        timeout: float = float(request.get("timeout", self.config.get("timeout", 30)))
+        encoding: str | None = request.get("encoding", self.config.get("encoding"))
 
         request_kwargs: dict[str, Any] = {
             "headers": headers,

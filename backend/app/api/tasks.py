@@ -4,8 +4,9 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.core import mq
 from app.db.database import get_db
-from app.db.models import Task
-from app.schemas.schemas import MessageOut, TaskOut
+from app.db.models import Pipeline, Task
+from app.schemas.schemas import MessageOut, TaskCreateBody, TaskOut
+from app.scheduler import scheduler as sched
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
@@ -30,6 +31,20 @@ def list_tasks(
     if status is not None:
         q = q.filter(Task.status == status)
     return q.order_by(Task.id.desc()).offset(offset).limit(limit).all()
+
+
+@router.post("", response_model=MessageOut)
+async def create_task(body: TaskCreateBody, db: Session = Depends(get_db)):
+    if db.get(Pipeline, body.pipeline_id) is None:
+        raise HTTPException(400, "pipeline 不存在")
+    if body.parent_task_id is not None and db.get(Task, body.parent_task_id) is None:
+        raise HTTPException(400, "parent_task 不存在")
+    task_id = await sched.dispatch_pipeline(
+        body.pipeline_id,
+        request_override=body.request,
+        parent_task_id=body.parent_task_id,
+    )
+    return MessageOut(message=f"已触发, task_id={task_id}")
 
 
 @router.get("/{task_id}", response_model=TaskOut)

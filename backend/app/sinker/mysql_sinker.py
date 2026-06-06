@@ -28,13 +28,14 @@ class MysqlSinker(BaseSinker):
         if not records:
             return 0
 
+        table = self.target.strip()
         mapped = [self.map_record(r) for r in records]
         columns = list(mapped[0].keys())
         col_clause = ", ".join(f"`{c}`" for c in columns)
         val_clause = ", ".join(f":{c}" for c in columns)
         update_clause = ", ".join(f"`{c}`=VALUES(`{c}`)" for c in columns)
         sql = (
-            f"INSERT INTO `{self.target}` ({col_clause}) VALUES ({val_clause}) "
+            f"INSERT INTO `{table}` ({col_clause}) VALUES ({val_clause}) "
             f"ON DUPLICATE KEY UPDATE {update_clause}"
         )
 

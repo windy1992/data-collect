@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ORMModel(BaseModel):
@@ -64,6 +64,11 @@ class SinkerBase(BaseModel):
     target: str
     field_map: dict[str, Any] = Field(default_factory=dict)
 
+    @field_validator("name", "target")
+    @classmethod
+    def strip_whitespace(cls, v: str) -> str:
+        return v.strip()
+
 
 class SinkerCreate(SinkerBase):
     pass
@@ -83,10 +88,22 @@ class SinkerOut(SinkerBase, ORMModel):
     updated_at: datetime
 
 
+# ---------- Request 上下文 ----------
+class RequestContext(BaseModel):
+    """业务请求上下文, 用于 Pipeline.request / Task.request 覆盖。"""
+
+    url: str | None = None
+    params: dict[str, Any] = Field(default_factory=dict)
+    body: Any = None
+    body_type: str = "json"
+    headers: dict[str, Any] = Field(default_factory=dict)
+
+
 # ---------- Pipeline ----------
 class PipelineBase(BaseModel):
     name: str
     url: str
+    request: dict[str, Any] = Field(default_factory=dict)
     crawler_id: int
     parser_id: int
     sinker_id: int
@@ -102,6 +119,7 @@ class PipelineCreate(PipelineBase):
 class PipelineUpdate(BaseModel):
     name: str | None = None
     url: str | None = None
+    request: dict[str, Any] | None = None
     crawler_id: int | None = None
     parser_id: int | None = None
     sinker_id: int | None = None
@@ -116,13 +134,27 @@ class PipelineOut(PipelineBase, ORMModel):
     updated_at: datetime
 
 
+class PipelineRunBody(BaseModel):
+    """POST /pipelines/{id}/run 的可选请求覆盖。"""
+
+    request: dict[str, Any] = Field(default_factory=dict)
+
+
 # ---------- Task ----------
+class TaskCreateBody(BaseModel):
+    pipeline_id: int
+    request: dict[str, Any] = Field(default_factory=dict)
+    parent_task_id: int | None = None
+
+
 class TaskOut(ORMModel):
     id: int
     pipeline_id: int
     status: str
     stage: str
     payload: dict[str, Any]
+    request: dict[str, Any]
+    parent_task_id: int | None
     error: str | None
     retry_count: int
     created_at: datetime

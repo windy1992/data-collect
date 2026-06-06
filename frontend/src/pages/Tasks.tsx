@@ -70,6 +70,12 @@ export default function Tasks() {
           { title: 'ID', dataIndex: 'id', width: 70 },
           { title: '管道', dataIndex: 'pipeline_id', width: 80 },
           {
+            title: '来源任务',
+            dataIndex: 'parent_task_id',
+            width: 90,
+            render: (p) => (p ? `#${p}` : '-'),
+          },
+          {
             title: '状态',
             dataIndex: 'status',
             width: 110,

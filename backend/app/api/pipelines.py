@@ -7,6 +7,7 @@ from app.schemas.schemas import (
     MessageOut,
     PipelineCreate,
     PipelineOut,
+    PipelineRunBody,
     PipelineUpdate,
 )
 from app.scheduler import scheduler as sched
@@ -105,9 +106,14 @@ def disable_pipeline(pipeline_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/{pipeline_id}/run", response_model=MessageOut)
-async def run_pipeline(pipeline_id: int, db: Session = Depends(get_db)):
+async def run_pipeline(
+    pipeline_id: int,
+    body: PipelineRunBody | None = None,
+    db: Session = Depends(get_db),
+):
     obj = db.get(Pipeline, pipeline_id)
     if obj is None:
         raise HTTPException(404, "pipeline 不存在")
-    task_id = await sched.dispatch_pipeline(pipeline_id)
+    request_override = body.request if body else None
+    task_id = await sched.dispatch_pipeline(pipeline_id, request_override=request_override)
     return MessageOut(message=f"已触发, task_id={task_id}")

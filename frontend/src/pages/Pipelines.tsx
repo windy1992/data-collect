@@ -23,6 +23,7 @@ import {
   pipelinesApi,
   sinkersApi,
 } from '../api'
+import JsonField from '../components/JsonField'
 
 export default function Pipelines() {
   const [data, setData] = useState<Pipeline[]>([])
@@ -33,6 +34,8 @@ export default function Pipelines() {
   const [editing, setEditing] = useState<Pipeline | null>(null)
   const [form] = Form.useForm()
   const scheduleType = Form.useWatch('schedule_type', form)
+  const [runTarget, setRunTarget] = useState<Pipeline | null>(null)
+  const [runForm] = Form.useForm()
 
   const load = async () => setData(await pipelinesApi.list())
 
@@ -47,7 +50,13 @@ export default function Pipelines() {
     setEditing(record ?? null)
     form.resetFields()
     if (record) form.setFieldsValue(record)
-    else form.setFieldsValue({ schedule_type: 'interval', schedule_expr: '3600', enabled: false })
+    else
+      form.setFieldsValue({
+        schedule_type: 'interval',
+        schedule_expr: '3600',
+        enabled: false,
+        request: {},
+      })
     setOpen(true)
   }
 
@@ -72,9 +81,21 @@ export default function Pipelines() {
     load()
   }
 
-  const run = async (id: number) => {
-    const res = await pipelineActions.run(id)
+  const openRun = (record: Pipeline) => {
+    setRunTarget(record)
+    runForm.resetFields()
+    runForm.setFieldsValue({ request: {} })
+  }
+
+  const submitRun = async () => {
+    const values = await runForm.validateFields()
+    if (typeof values.request === 'string') {
+      message.error('request 不是合法 JSON')
+      return
+    }
+    const res = await pipelineActions.run(runTarget!.id, values.request)
     message.success(res.message || '已触发')
+    setRunTarget(null)
   }
 
   return (
@@ -109,7 +130,7 @@ export default function Pipelines() {
             width: 280,
             render: (_, r) => (
               <Space>
-                <a onClick={() => run(r.id)}>立即执行</a>
+                <a onClick={() => openRun(r)}>立即执行</a>
                 <a onClick={() => toggle(r)}>{r.enabled ? '停用' : '启用'}</a>
                 <a onClick={() => openModal(r)}>编辑</a>
                 <Popconfirm title="确认删除?" onConfirm={() => remove(r.id)}>
@@ -134,6 +155,15 @@ export default function Pipelines() {
           </Form.Item>
           <Form.Item name="url" label="目标 URL" rules={[{ required: true }]}>
             <Input placeholder="https://example.com/api" />
+          </Form.Item>
+          <Form.Item
+            name="request"
+            label="请求上下文 (JSON: params/body/body_type/headers, 覆盖爬取器默认)"
+          >
+            <JsonField
+              rows={4}
+              placeholder='{"params":{"page":1},"body":null,"body_type":"json","headers":{}}'
+            />
           </Form.Item>
           <Form.Item name="crawler_id" label="爬取器" rules={[{ required: true }]}>
             <Select
@@ -167,6 +197,23 @@ export default function Pipelines() {
           </Form.Item>
           <Form.Item name="enabled" label="启用调度" valuePropName="checked">
             <Switch />
+          </Form.Item>
+        </Form>
+      </Modal>
+      <Modal
+        title={`立即执行: ${runTarget?.name ?? ''}`}
+        open={!!runTarget}
+        onOk={submitRun}
+        onCancel={() => setRunTarget(null)}
+        width={600}
+        destroyOnClose
+      >
+        <Form form={runForm} layout="vertical">
+          <Form.Item
+            name="request"
+            label="本次请求覆盖 (JSON, 留空则用管道默认; 可含 url/params/body/headers)"
+          >
+            <JsonField rows={5} placeholder='{"params":{"page":2}}' />
           </Form.Item>
         </Form>
       </Modal>

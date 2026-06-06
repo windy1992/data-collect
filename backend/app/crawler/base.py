@@ -26,5 +26,10 @@ class BaseCrawler(ABC):
         self.config = config or {}
 
     @abstractmethod
-    async def fetch(self, url: str) -> RawResult:
+    async def fetch(self, url: str, request: dict[str, Any] | None = None) -> RawResult:
+        """根据 url 与请求上下文 request 发起抓取。
+
+        request 由 merge_request 产出, 含 method / headers / params / body /
+        body_type / timeout / encoding 等已合并后的最终值。
+        """
         ...

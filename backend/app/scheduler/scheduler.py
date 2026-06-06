@@ -28,15 +28,31 @@ def _build_trigger(schedule_type: str, schedule_expr: str):
     return IntervalTrigger(seconds=int(schedule_expr))
 
 
-async def dispatch_pipeline(pipeline_id: int) -> int:
-    """创建一条任务并投递到爬取队列, 返回 task_id。"""
+async def dispatch_pipeline(
+    pipeline_id: int,
+    *,
+    request_override: dict | None = None,
+    parent_task_id: int | None = None,
+) -> int:
+    """创建一条任务并投递到爬取队列, 返回 task_id。
+
+    request_override: 本次执行覆盖 pipeline.request 的请求上下文。
+    parent_task_id: 由 parser spawn 出的子任务来源。
+    """
     db = SessionLocal()
     try:
         pipeline = db.get(Pipeline, pipeline_id)
         if pipeline is None:
             logger.warning("pipeline %s 不存在, 跳过调度", pipeline_id)
             return -1
-        task = Task(pipeline_id=pipeline_id, status="pending", stage="crawl", payload={})
+        task = Task(
+            pipeline_id=pipeline_id,
+            status="pending",
+            stage="crawl",
+            payload={},
+            request=request_override or {},
+            parent_task_id=parent_task_id,
+        )
         db.add(task)
         db.commit()
         db.refresh(task)

@@ -28,7 +28,7 @@ class Crawler(Base, TimestampMixin):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String(128), unique=True, nullable=False)
     type: Mapped[str] = mapped_column(String(32), nullable=False, default="http")
-    # config: method / headers / params / body / timeout / encoding
+    # config: 传输层默认值 (method / headers / timeout / encoding)
     config: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
@@ -66,6 +66,8 @@ class Pipeline(Base, TimestampMixin):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String(128), unique=True, nullable=False)
     url: Mapped[str] = mapped_column(String(1024), nullable=False)
+    # request: 业务请求上下文 (params / body / body_type / headers), 覆盖 crawler 默认
+    request: Mapped[dict] = mapped_column(JSON, default=dict)
     crawler_id: Mapped[int] = mapped_column(ForeignKey("crawlers.id"), nullable=False)
     parser_id: Mapped[int] = mapped_column(ForeignKey("parsers.id"), nullable=False)
     sinker_id: Mapped[int] = mapped_column(ForeignKey("sinkers.id"), nullable=False)
@@ -91,5 +93,11 @@ class Task(Base, TimestampMixin):
     stage: Mapped[str] = mapped_column(String(16), default="crawl")
     # payload: 阶段间流转的数据
     payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    # request: 本次执行的请求覆盖, 优先级高于 pipeline.request
+    request: Mapped[dict] = mapped_column(JSON, default=dict)
+    # parent_task_id: 由 parser spawn 出的子任务追溯来源
+    parent_task_id: Mapped[int | None] = mapped_column(
+        ForeignKey("tasks.id"), nullable=True
+    )
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     retry_count: Mapped[int] = mapped_column(Integer, default=0)

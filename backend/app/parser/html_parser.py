@@ -4,6 +4,7 @@ from parsel import Selector
 
 from app.core.registry import parser_registry
 from app.parser.base import BaseParser
+from app.parser.result import ParseResult, build_spawn_tasks
 
 
 def _extract(sel: Selector, field_cfg: dict[str, Any]) -> Any:
@@ -45,9 +46,10 @@ class HtmlParser(BaseParser):
         row_selector: 列表项选择器 (可选, 提供则逐项提取多条记录)
         row_type: css | xpath
         fields: {字段名: field_cfg}
+        spawn: {pipeline_id, url_field?, request?} (可选, 为每条记录派生子任务)
     """
 
-    def parse(self, raw: dict[str, Any]) -> list[dict[str, Any]]:
+    def parse(self, raw: dict[str, Any]) -> ParseResult:
         content: str = raw.get("content", "")
         root = Selector(text=content)
         fields: dict[str, Any] = self.rules.get("fields", {})
@@ -56,9 +58,11 @@ class HtmlParser(BaseParser):
         if row_selector:
             row_type: str = self.rules.get("row_type", "css")
             rows = root.xpath(row_selector) if row_type == "xpath" else root.css(row_selector)
-            records = []
-            for row in rows:
-                records.append({name: _extract(row, cfg) for name, cfg in fields.items()})
-            return records
+            records = [
+                {name: _extract(row, cfg) for name, cfg in fields.items()} for row in rows
+            ]
+        else:
+            records = [{name: _extract(root, cfg) for name, cfg in fields.items()}]
 
-        return [{name: _extract(root, cfg) for name, cfg in fields.items()}]
+        spawn_tasks = build_spawn_tasks(records, self.rules.get("spawn"))
+        return ParseResult(records=records, spawn_tasks=spawn_tasks)
